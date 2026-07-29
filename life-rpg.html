@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Life RPG: Skill Tree & Portfolio Quest</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js สำหรับวาด Skill Tree / Radar Chart -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Google Fonts: Prompt -->
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Prompt', sans-serif; background-color: #0f172a; color: #f8fafc; }
+        .pixel-border { border: 4px solid #334155; box-shadow: 6px 6px 0px #1e293b; }
+        .rpg-card { background: #1e293b; border: 2px solid #38bdf8; border-radius: 1rem; }
+        .glow-effect { box-shadow: 0 0 15px rgba(56, 189, 248, 0.3); }
+        /* small scrollbar for portfolio list */
+        #portfolio-list::-webkit-scrollbar { width: 8px; }
+        #portfolio-list::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.12); border-radius: 6px; }
+    </style>
+</head>
+<body class="pb-12">
+
+    <!-- Top Navigation / Hero Header -->
+    <nav class="bg-slate-900 border-b-2 border-sky-500 p-4 sticky top-0 z-50" aria-label="Main navigation">
+        <div class="max-w-6xl mx-auto flex justify-between items-center">
+            <div class="flex items-center space-x-3">
+                <span class="text-3xl" aria-hidden="true">⚔️</span>
+                <div>
+                    <h1 class="text-xl font-extrabold text-sky-400">LIFE RPG</h1>
+                    <p class="text-xs text-slate-400">Skill Tree & Portfolio Quest (ม.4 - ม.6)</p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-4">
+                <div class="text-right hidden sm:block" aria-live="polite">
+                    <p class="text-sm font-semibold text-slate-200">Lv. <span id="player-level">1</span> Hero</p>
+                    <p class="text-xs text-emerald-400">EXP: <span id="player-exp">0</span> / 100</p>
+                </div>
+                <div class="w-10 h-10 rounded-full bg-sky-500 flex items-center justify-center font-bold text-slate-900" aria-hidden="true">
+                    Pim
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="max-w-6xl mx-auto px-4 mt-6 grid grid-cols-1 md:grid-cols-3 gap-6">
+
+        <!-- LEFT COLUMN: Profile & Daily Mood Quest -->
+        <div class="space-y-6">
+            <!-- Player Stats Card -->
+            <div class="rpg-card p-5 glow-effect" role="region" aria-label="Player stats">
+                <div class="text-center">
+                    <div class="w-20 h-20 mx-auto rounded-full bg-slate-800 border-4 border-amber-400 flex items-center justify-center text-4xl mb-2" aria-hidden="true">
+                        🧙‍♀️
+                    </div>
+                    <h2 class="text-lg font-bold text-amber-400">นักเรียน ม.ปลาย ผู้กล้า</h2>
+                    <p class="text-xs text-slate-400">เป้าหมาย: คณะในดวงใจ TCAS</p>
+                </div>
+
+                <!-- HP / Energy Bar -->
+                <div class="mt-4 space-y-2">
+                    <div class="flex justify-between text-xs font-semibold">
+                        <label class="text-rose-400 flex items-center" for="mood-range"><i class="fa-solid fa-heart mr-1" aria-hidden="true"></i> HP พลังใจวันนี้</label>
+                        <span id="hp-val" class="text-rose-400">80%</span>
+                    </div>
+                    <div class="w-full bg-slate-800 h-3 rounded-full overflow-hidden border border-slate-700" aria-hidden="true">
+                        <div id="hp-bar" class="bg-rose-500 h-full transition-all duration-500" style="width: 80%;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Daily Mood & Monster Quest -->
+            <div class="rpg-card p-5 border-emerald-500" role="region" aria-label="Daily mood and quest">
+                <h3 class="font-bold text-emerald-400 flex items-center mb-3">
+                    <i class="fa-solid fa-ghost mr-2" aria-hidden="true"></i> Daily Mood & Quest
+                </h3>
+                <p class="text-xs text-slate-300 mb-3">วันนี้เช็กอินพลังใจ และจับมอนสเตอร์อารมณ์ของคุณ!</p>
+                
+                <form id="mood-form" class="space-y-3" aria-label="Mood form">
+                    <div>
+                        <label class="text-xs text-slate-400 block mb-1" for="mood-range">ปรอทความสุขวันนี้ (0-100)</label>
+                        <input type="range" id="mood-range" min="0" max="100" value="80" class="w-full accent-emerald-500" oninput="updateHP(this.value)">
+                    </div>
+                    <div>
+                        <label class="text-xs text-slate-400 block mb-1" for="monster-select">มอนสเตอร์อารมณ์ที่พบวันนี้</label>
+                        <select id="monster-select" class="w-full bg-slate-800 border border-slate-700 rounded p-2 text-xs text-slate-200">
+                            <option value="เจ้าสไลม์หมดไฟ 🫠">เจ้าสไลม์หมดไฟ 🫠</option>
+                            <option value="มอนสเตอร์เครียดสอบ 🌋">มอนสเตอร์เครียดสอบ 🌋</option>
+                            <option value="การ์กอยล์กังวลอนาคต 🗿">การ์กอยล์กังวลอนาคต 🗿</option>
+                            <option value="แฟรี่ใจฟูสดใส ✨" selected>แฟรี่ใจฟูสดใส ✨</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2 rounded text-xs transition">
+                        บันทึก Quest วันนี้ (+10 EXP)
+                    </button>
+                </form>
+            </div>
+
+            <!-- Future Mailbox Vault -->
+            <div class="rpg-card p-5 border-purple-500" role="region" aria-label="Future vault">
+                <h3 class="font-bold text-purple-400 flex items-center mb-2">
+                    <i class="fa-solid fa-envelope-open-text mr-2" aria-hidden="true"></i> Future Vault
+                </h3>
+                <p class="text-xs text-slate-300 mb-3">ฝากข้อความถึงตัวเองในวันประกาศผล TCAS</p>
+                <textarea id="future-letter" rows="3" class="w-full bg-slate-800 border border-slate-700 rounded p-2 text-xs text-slate-200 placeholder-slate-500" placeholder="เขียนข้อความฮีลใจตัวเอง..."></textarea>
+                <div class="flex gap-2 mt-2">
+                    <button id="save-future" class="flex-1 bg-purple-600 hover:bg-purple-500 text-white font-bold py-2 rounded text-xs transition">
+                        หย่อนจดหมายลงกล่องกาลเวลา 💌
+                    </button>
+                    <button id="show-future-count" class="bg-slate-800 hover:bg-slate-700 text-xs px-3 py-2 rounded text-slate-200">จดหมาย <span id="future-count">0</span></button>
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT COLUMN: Skill Tree & Portfolio Collection (2 Cols) -->
+        <div class="md:col-span-2 space-y-6">
+            
+            <!-- Skill Tree Overview (Radar Chart) -->
+            <div class="rpg-card p-5 border-amber-500" role="region" aria-label="Skill tree">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="font-bold text-amber-400 flex items-center">
+                        <i class="fa-solid fa-tree mr-2" aria-hidden="true"></i> Skill Tree Diagram (ต้นไม้ทักษะ)
+                    </h3>
+                    <span class="text-xs bg-amber-500/20 text-amber-300 px-2 py-1 rounded">วิเคราะห์อัตโนมัติ</span>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+                    <div class="w-full h-48">
+                        <canvas id="skillTreeChart" role="img" aria-label="Radar chart of skills"></canvas>
+                    </div>
+                    <div class="space-y-2 text-xs">
+                        <div class="p-2 bg-slate-800 rounded border border-sky-500/50">
+                            <span class="font-bold text-sky-400">📘 สายวิชาการ (Academic):</span>
+                            <span id="score-academic" class="font-extrabold text-white float-right">0 แต้ม</span>
+                            <p class="text-[10px] text-slate-400 mt-1">เกรด, การแข่งทักษะ, สอบวัดระดับ</p>
+                        </div>
+                        <div class="p-2 bg-slate-800 rounded border border-emerald-500/50">
+                            <span class="font-bold text-emerald-400">🛡️ สายกิจกรรม (Activity):</span>
+                            <span id="score-activity" class="font-extrabold text-white float-right">0 แต้ม</span>
+                            <p class="text-[10px] text-slate-400 mt-1">จิตอาสา, ประธาน/กรรมการ, กีฬา/ดนตรี</p>
+                        </div>
+                        <div class="p-2 bg-slate-800 rounded border border-purple-500/50">
+                            <span class="font-bold text-purple-400">✨ สายทักษะชีวิต (Soft Skills):</span>
+                            <span id="score-soft" class="font-extrabold text-white float-right">0 แต้ม</span>
+                            <p class="text-[10px] text-slate-400 mt-1">ภาวะผู้นำ, การสื่อสาร, ความคิดสร้างสรรค์</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Form: Add Portfolio Quest -->
+            <div class="rpg-card p-5 border-sky-500" role="region" aria-label="Add portfolio">
+                <h3 class="font-bold text-sky-400 flex items-center mb-3">
+                    <i class="fa-solid fa-plus-circle mr-2" aria-hidden="true"></i> บันทึกผลงานใหม่ (Add Portfolio Quest)
+                </h3>
+                <form id="portfolio-form" class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs" aria-label="Portfolio form">
+                    <div>
+                        <label class="text-slate-400 block mb-1" for="port-title">ชื่อผลงาน/กิจกรรม</label>
+                        <input type="text" id="port-title" required class="w-full bg-slate-800 border border-slate-700 rounded p-2 text-slate-200" placeholder="เช่น ชนะการแข่งประกวดวาดภาพ" aria-required="true">
+                    </div>
+                    <div>
+                        <label class="text-slate-400 block mb-1" for="port-grade">ระดับชั้น</label>
+                        <select id="port-grade" class="w-full bg-slate-800 border border-slate-700 rounded p-2 text-slate-200">
+                            <option value="ม.4">มัธยมศึกษาปีที่ 4</option>
+                            <option value="ม.5">มัธยมศึกษาปีที่ 5</option>
+                            <option value="ม.6">มัธยมศึกษาปีที่ 6</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-slate-400 block mb-1" for="port-category">สายทักษะ (Skill Branch)</label>
+                        <select id="port-category" class="w-full bg-slate-800 border border-slate-700 rounded p-2 text-slate-200">
+                            <option value="Academic">📘 สายวิชาการ (+20 แต้ม)</option>
+                            <option value="Activity">🛡️ สายกิจกรรม/จิตอาสา (+20 แต้ม)</option>
+                            <option value="SoftSkills">✨ สายทักษะชีวิต/สร้างสรรค์ (+20 แต้ม)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-slate-400 block mb-1" for="port-tcas">การนำไปใช้ใน TCAS / คณะเป้าหมาย</label>
+                        <input type="text" id="port-tcas" class="w-full bg-slate-800 border border-slate-700 rounded p-2 text-slate-200" placeholder="เช่น รอบ 1 Portfolio คณะนิเทศศาสตร์">
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="text-slate-400 block mb-1" for="port-reflection">สิ่งที่เราได้เรียนรู้จากงานนี้ (Self-Reflection)</label>
+                        <textarea id="port-reflection" rows="2" class="w-full bg-slate-800 border border-slate-700 rounded p-2 text-slate-200" placeholder="งานนี้ทำให้เราฝึกทักษะเรื่อง..."></textarea>
+                    </div>
+                    <button type="submit" class="md:col-span-2 bg-sky-600 hover:bg-sky-500 text-white font-bold py-2 rounded transition">
+                        ⚡ ปลดล็อกผลงานอัปเกรด Skill Tree (+20 EXP)
+                    </button>
+                </form>
+            </div>
+
+            <!-- Portfolio Timeline (3 Years Collection) -->
+            <div class="rpg-card p-5" role="region" aria-label="Portfolio vault">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="font-bold text-slate-200 flex items-center">
+                        <i class="fa-solid fa-boxes-stacked mr-2 text-amber-400" aria-hidden="true"></i> คลังผลงานสะสม 3 ปี (Portfolio Vault)
+                    </h3>
+                    <div class="space-x-1 flex items-center">
+                        <div class="hidden sm:flex gap-1">
+                            <button onclick="filterGrade('All')" class="px-2 py-1 bg-slate-800 text-[10px] rounded hover:bg-slate-700">ทั้งหมด</button>
+                            <button onclick="filterGrade('ม.4')" class="px-2 py-1 bg-slate-800 text-[10px] rounded hover:bg-slate-700">ม.4</button>
+                            <button onclick="filterGrade('ม.5')" class="px-2 py-1 bg-slate-800 text-[10px] rounded hover:bg-slate-700">ม.5</button>
+                            <button onclick="filterGrade('ม.6')" class="px-2 py-1 bg-slate-800 text-[10px] rounded hover:bg-slate-700">ม.6</button>
+                        </div>
+                        <div class="flex gap-2 ml-2">
+                            <button id="export-btn" class="px-2 py-1 bg-sky-600 text-[11px] rounded hover:bg-sky-500">Export</button>
+                            <label class="px-2 py-1 bg-slate-800 text-[11px] rounded hover:bg-slate-700 cursor-pointer">
+                                Import <input id="import-file" type="file" accept=".json" class="hidden" />
+                            </label>
+                            <button id="clear-all" class="px-2 py-1 bg-rose-600 text-[11px] rounded hover:bg-rose-500" title="ลบข้อมูลทั้งหมด">Clear</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- List of Portfolio Cards -->
+                <div id="portfolio-list" class="space-y-3 max-h-96 overflow-y-auto pr-1" tabindex="0" aria-live="polite">
+                    <!-- Cards will be generated by JavaScript -->
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- JavaScript logic -->
+    <script>
+        // Storage key
+        const STORAGE_KEY = 'lifeRpgState_v1';
+
+        // Default state
+        const defaultState = {
+            exp: 0,
+            level: 1,
+            hp: 80,
+            skillScores: { Academic: 0, Activity: 0, SoftSkills: 0 },
+            portfolioItems: [],
+            futureLetters: []
+        };
+
+        // Runtime state
+        let state = loadState();
+
+        // Helper: load from localStorage or default
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return structuredClone(defaultState);
+                const parsed = JSON.parse(raw);
+                // ensure keys
+                parsed.skillScores = parsed.skillScores || { Academic:0, Activity:0, SoftSkills:0 };
+                parsed.portfolioItems = parsed.portfolioItems || [];
+                parsed.futureLetters = parsed.futureLetters || [];
+                parsed.exp = Number.isFinite(parsed.exp) ? parsed.exp : 0;
+                parsed.level = Number.isFinite(parsed.level) ? parsed.level : 1;
+                parsed.hp = Number.isFinite(parsed.hp) ? parsed.hp : 80;
+                return parsed;
+            } catch (e) {
+                console.warn('Error loading state, using defaults', e);
+                return structuredClone(defaultState);
+            }
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch (e) {
+                console.error('Failed to save state', e);
+            }
+        }
+
+        // Initialize UI values
+        document.getElementById('mood-range').value = state.hp;
+        updateHP(state.hp);
+        document.getElementById('player-exp').innerText = state.exp;
+        document.getElementById('player-level').innerText = state.level;
+        document.getElementById('future-count').innerText = state.futureLetters.length;
+
+        // Radar Chart Initialization
+        const ctx = document.getElementById('skillTreeChart').getContext('2d');
+        let skillChart = new Chart(ctx, {
+            type: 'radar',
+            data: {
+                labels: ['วิชาการ (Academic)', 'กิจกรรม (Activity)', 'ทักษะชีวิต (Soft Skills)'],
+                datasets: [{
+                    label: 'ระดับทักษะ',
+                    data: [
+                        state.skillScores.Academic,
+                        state.skillScores.Activity,
+                        state.skillScores.SoftSkills
+                    ],
+                    backgroundColor: 'rgba(56, 189, 248, 0.2)',
+                    borderColor: '#38bdf8',
+                    pointBackgroundColor: '#fbbf24',
+                }]
+            },
+            options: {
+                scales: {
+                    r: {
+                        angleLines: { color: '#334155' },
+                        grid: { color: '#334155' },
+                        pointLabels: { color: '#94a3b8', font: { family: 'Prompt', size: 10 } },
+                        ticks: { display: true, beginAtZero: true, stepSize: 20, max: Math.max(100, computeSkillMax()) }
+                    }
+                },
+                plugins: { legend: { display: false } },
+                responsive: true,
+                maintainAspectRatio: false
+            }
+        });
+
+        // Compute an appropriate chart max
+        function computeSkillMax() {
+            const scores = state.skillScores;
+            const maxVal = Math.max(scores.Academic || 0, scores.Activity || 0, scores.SoftSkills || 0);
+            // Round up to nearest 20, at least 100
+            return Math.max(100, Math.ceil((maxVal + 1) / 20) * 20);
+        }
+
+        // Update HP Bar
+        function updateHP(val) {
+            const v = Number(val);
+            document.getElementById('hp-bar').style.width = v + '%';
+            document.getElementById('hp-val').innerText = v + '%';
+            // persist
+            state.hp = v;
+            saveState();
+        }
+
+        // Add Experience & Level Up System (updates state + UI + storage)
+        function addEXP(amount) {
+            state.exp = (state.exp || 0) + Number(amount || 0);
+            if (state.exp >= 100) {
+                const gainedLevels = Math.floor(state.exp / 100);
+                state.level = (state.level || 1) + gainedLevels;
+                state.exp = state.exp % 100;
+                // lightweight toast using alert for now
+                setTimeout(() => alert(`🎉 LEVEL UP! คุณบรรลุ Level ${state.level} แล้ว!`), 50);
+            }
+            document.getElementById('player-exp').innerText = state.exp;
+            document.getElementById('player-level').innerText = state.level;
+            saveState();
+        }
+
+        // Safe element creation for portfolio card (prevents HTML injection)
+        function createPortfolioCard(item) {
+            const container = document.createElement('div');
+            container.className = 'bg-slate-800 p-3 rounded-lg border border-slate-700 space-y-1';
+
+            const header = document.createElement('div');
+            header.className = 'flex justify-between items-start';
+
+            const title = document.createElement('span');
+            title.className = 'text-xs font-bold text-amber-300';
+            title.textContent = `[${item.grade}] ${item.title}`;
+
+            const badge = document.createElement('span');
+            badge.className = 'text-[10px] px-2 py-0.5 rounded';
+            if (item.category === 'Academic') badge.classList.add('bg-sky-500/20', 'text-sky-400');
+            else if (item.category === 'Activity') badge.classList.add('bg-emerald-500/20', 'text-emerald-400');
+            else badge.classList.add('bg-purple-500/20', 'text-purple-400');
+            badge.textContent = item.category;
+
+            header.appendChild(title);
+            header.appendChild(badge);
+
+            const meta = document.createElement('p');
+            meta.className = 'text-[11px] text-sky-300';
+            meta.textContent = `🎯 โอกาสใช้ประโยชน์: ${item.tcas || 'ใช้สะสมผลงานทั่วไป'}`;
+
+            const refl = document.createElement('p');
+            refl.className = 'text-[11px] text-slate-400 bg-slate-900/50 p-2 rounded italic';
+            refl.textContent = `" ${item.reflection || 'ไม่ได้ระบุบทเรียนที่ได้รับ'} "`;
+
+            const actions = document.createElement('div');
+            actions.className = 'flex justify-end gap-2';
+            const delBtn = document.createElement('button');
+            delBtn.className = 'text-[11px] px-2 py-1 bg-rose-600 hover:bg-rose-500 rounded text-white';
+            delBtn.textContent = 'ลบ';
+            delBtn.onclick = () => deletePortfolio(item.id);
+            delBtn.setAttribute('aria-label', `ลบผลงาน ${item.title}`);
+            actions.appendChild(delBtn);
+
+            container.appendChild(header);
+            container.appendChild(meta);
+            container.appendChild(refl);
+            container.appendChild(actions);
+
+            return container;
+        }
+
+        // Render Portfolio Cards
+        function renderPortfolio(filterGrade = 'All') {
+            const listContainer = document.getElementById('portfolio-list');
+            listContainer.innerHTML = '';
+
+            const filtered = filterGrade === 'All' 
+                ? state.portfolioItems 
+                : state.portfolioItems.filter(item => item.grade === filterGrade);
+
+            if (filtered.length === 0) {
+                const p = document.createElement('p');
+                p.className = 'text-xs text-slate-500 text-center py-6';
+                p.textContent = 'ยังไม่มีผลงานในหมวดนี้ เริ่มสะสม Quest กันเลย!';
+                listContainer.appendChild(p);
+                return;
+            }
+
+            filtered.forEach(item => {
+                const card = createPortfolioCard(item);
+                listContainer.appendChild(card);
+            });
+        }
+
+        // Filter Grade
+        function filterGrade(grade) {
+            renderPortfolio(grade);
+        }
+
+        // Add portfolio submission
+        document.getElementById('portfolio-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const title = document.getElementById('port-title').value.trim();
+            const grade = document.getElementById('port-grade').value;
+            const category = document.getElementById('port-category').value;
+            const tcas = document.getElementById('port-tcas').value.trim();
+            const reflection = document.getElementById('port-reflection').value.trim();
+
+            if (!title) {
+                alert('กรุณาระบุชื่อผลงาน');
+                return;
+            }
+
+            const newItem = { id: Date.now(), title, grade, category, tcas, reflection };
+            state.portfolioItems.unshift(newItem);
+
+            // Update Skill Scores (+20)
+            if (!state.skillScores[category]) state.skillScores[category] = 0;
+            state.skillScores[category] += 20;
+
+            // Update chart & UI
+            updateScoresAndChart();
+            renderPortfolio('All');
+
+            // Add EXP
+            addEXP(20);
+
+            // Save state
+            saveState();
+
+            // Reset form (keep category/grade defaults)
+            this.reset();
+        });
+
+        // Delete a portfolio item (and subtract points)
+        function deletePortfolio(id) {
+            if (!confirm('ต้องการลบผลงานนี้จริงหรือไม่? การลบจะลดแต้มที่ได้จากผลงานนี้')) return;
+            const idx = state.portfolioItems.findIndex(i => i.id === id);
+            if (idx === -1) return;
+            const item = state.portfolioItems[idx];
+            // subtract skill points safely
+            if (state.skillScores[item.category]) {
+                state.skillScores[item.category] = Math.max(0, state.skillScores[item.category] - 20);
+            }
+            state.portfolioItems.splice(idx, 1);
+            updateScoresAndChart();
+            renderPortfolio('All');
+            saveState();
+        }
+
+        // Update Scores and Chart
+        function updateScoresAndChart() {
+            document.getElementById('score-academic').innerText = (state.skillScores.Academic || 0) + ' แต้ม';
+            document.getElementById('score-activity').innerText = (state.skillScores.Activity || 0) + ' แต้ม';
+            document.getElementById('score-soft').innerText = (state.skillScores.SoftSkills || 0) + ' แต้ม';
+
+            skillChart.data.datasets[0].data = [
+                state.skillScores.Academic || 0,
+                state.skillScores.Activity || 0,
+                state.skillScores.SoftSkills || 0
+            ];
+            // update ticks max dynamically
+            const newMax = computeSkillMax();
+            if (skillChart.options.scales && skillChart.options.scales.r && skillChart.options.scales.r.ticks) {
+                skillChart.options.scales.r.ticks.max = newMax;
+            }
+            skillChart.update();
+        }
+
+        // Daily Mood Form Submit
+        document.getElementById('mood-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const monster = document.getElementById('monster-select').value;
+            alert(`บันทึกสถานะจิตใจเรียบร้อย! วันนี้คุณได้สู้กับ "${monster}" และผ่านมันมาได้ดีมากๆ! (+10 EXP)`);
+            addEXP(10);
+        });
+
+        // Save Future Letter
+        document.getElementById('save-future').addEventListener('click', function() {
+            const letter = document.getElementById('future-letter').value;
+            if (letter.trim() === '') {
+                alert('กรุณาเขียนข้อความก่อนหย่อนลงตู้กาลเวลานะครับ');
+                return;
+            }
+            state.futureLetters.push({ id: Date.now(), text: letter });
+            document.getElementById('future-letter').value = '';
+            document.getElementById('future-count').innerText = state.futureLetters.length;
+            saveState();
+            alert('💌 จดหมายของคุณถูกบันทึกลงใน Future Vault เรียบร้อยแล้ว!');
+        });
+
+        // Show future letter count (simple viewer)
+        document.getElementById('show-future-count').addEventListener('click', function() {
+            if (state.futureLetters.length === 0) {
+                alert('ยังไม่มีจดหมายในตู้กาลเวลา');
+                return;
+            }
+            const texts = state.futureLetters.map((f, i) => `${i+1}. ${f.text}`).join('\n\n');
+            alert('จดหมายในตู้กาลเวลา:\n\n' + texts);
+        });
+
+        // Export / Import / Clear features
+        document.getElementById('export-btn').addEventListener('click', function() {
+            const dataStr = JSON.stringify(state, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'life-rpg-backup.json';
+            a.click();
+            URL.revokeObjectURL(url);
+        });
+
+        document.getElementById('import-file').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                try {
+                    const parsed = JSON.parse(ev.target.result);
+                    if (!confirm('นำเข้าข้อมูลจากไฟล์นี้ จะเขียนทับข้อมูลเดิมของคุณ ต้องการดำเนินการต่อ?')) return;
+                    state = parsed;
+                    // sanitize missing keys
+                    state.skillScores = state.skillScores || { Academic:0, Activity:0, SoftSkills:0 };
+                    state.portfolioItems = state.portfolioItems || [];
+                    state.futureLetters = state.futureLetters || [];
+                    state.exp = Number.isFinite(state.exp) ? state.exp : 0;
+                    state.level = Number.isFinite(state.level) ? state.level : 1;
+                    state.hp = Number.isFinite(state.hp) ? state.hp : 80;
+                    saveState();
+                    // refresh UI
+                    updateUIAfterLoad();
+                    alert('นำเข้าข้อมูลสำเร็จ');
+                } catch (err) {
+                    alert('ไฟล์ไม่ถูกต้องหรืออ่านไม่ได้');
+                    console.error(err);
+                } finally {
+                    e.target.value = '';
+                }
+            };
+            reader.readAsText(file);
+        });
+
+        document.getElementById('clear-all').addEventListener('click', function() {
+            if (!confirm('ยืนยัน: ลบข้อมูลทั้งหมดในหน้านี้ (รวม Portfolio, EXP, Future Letters)?')) return;
+            state = structuredClone(defaultState);
+            saveState();
+            updateUIAfterLoad();
+        });
+
+        // Helper to refresh UI and chart after loading state
+        function updateUIAfterLoad() {
+            document.getElementById('mood-range').value = state.hp;
+            updateHP(state.hp);
+            document.getElementById('player-exp').innerText = state.exp;
+            document.getElementById('player-level').innerText = state.level;
+            document.getElementById('future-count').innerText = state.futureLetters.length;
+            // update chart data
+            updateScoresAndChart();
+            renderPortfolio('All');
+        }
+
+        // Initial render
+        updateUIAfterLoad();
+
+        // Keyboard accessibility: Enter on portfolio list focused -> no-op but keeps focus
+        document.getElementById('portfolio-list').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') e.preventDefault();
+        });
+
+        // Expose some helpers for console debugging (optional)
+        window._lifeRpg = {
+            state,
+            saveState,
+            loadState,
+            addEXP,
+            deletePortfolio
+        };
+    </script>
+</body>
+</html>
